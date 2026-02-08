@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useCart, type CartAddon } from "@/context/cart-context";
+import { useCart } from "@/context/cart-context";
 import type { Kitchen, Category, Item, ItemImage, ItemVariant } from "@/lib/db";
 
 type SerializedAddon = {
@@ -28,8 +28,7 @@ function formatPrice(cents: number): string {
 }
 
 export default function MenuClient({ kitchen, categories, items, tableLabel }: Props) {
-  const { cart, addItem, updateQty, removeItem, computeTotal, itemCount } = useCart();
-  const [showCheckout, setShowCheckout] = useState(false);
+  const { cart, addItem, computeTotal, itemCount } = useCart();
 
   // Item selection modal state
   const [selectedItem, setSelectedItem] = useState<SerializedItem | null>(null);

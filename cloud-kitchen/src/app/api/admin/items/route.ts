@@ -7,7 +7,6 @@ import {
   variantCreateSchema,
   variantUpdateSchema,
   addonCreateSchema,
-  addonUpdateSchema,
   itemAddonLinkSchema,
   parseOrError,
 } from "@/lib/validators";
