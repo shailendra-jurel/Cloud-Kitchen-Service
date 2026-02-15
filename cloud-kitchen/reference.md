@@ -79,6 +79,7 @@ All tables have RLS enabled. Public tables (kitchens, categories, items, qr_code
 | /api/admin/items | GET, POST, PATCH, DELETE | Item CRUD + variant CRUD + addon CRUD + link/unlink |
 | /api/admin/upload | POST, DELETE | Image upload to Supabase Storage |
 | /api/admin/orders/action | GET, POST | List orders for kitchen + accept/reject orders |
+| /api/admin/staff/invite | POST | Invite user by email (magic link) + auto-assign as kitchen staff |
 | /api/public/orders | POST | Place order — validates, recomputes totals from DB, inserts orders + order_items, returns WhatsApp link |
 
 ### Admin Pages (`src/app/(admin)/admin/`)
@@ -90,17 +91,17 @@ All tables have RLS enabled. Public tables (kitchens, categories, items, qr_code
 | /admin/kitchens/[id] | Edit kitchen + QR codes (with visual QR images) + Orders table (accept/reject) |
 | /admin/categories | Category management with kitchen selector |
 | /admin/items | Item management with kitchen selector, inline edit |
-| /admin/staff | Staff assignment by email, role management |
+| /admin/staff | Staff assignment by email, role management, magic link invite for new users |
 
 ### Public Pages
 
 | Page | Purpose |
 |---|---|
-| /k/[slug] | Public kitchen menu — categories, items, images, ADD TO CART buttons, variant/addon modal, sticky cart bar |
-| /k/[slug]/checkout | Checkout page — cart review with qty controls, customer form (name, phone, address, note), COD order placement |
+| /k/[slug] | Public kitchen menu (force-dynamic) — categories, items, images, inline [-] qty [+] controls, variant/addon modal, sticky cart bar |
+| /k/[slug]/checkout | Checkout page — cart review with qty controls, customer form (name, phone, address, note), localStorage draft persistence, profile prefill, COD order placement |
 | /k/[slug]/order-success | Order confirmation with order number + total |
 | /qr/[code] | QR redirect route → resolves to /k/[slug] |
-| /login | Login page — Google OAuth button + email/password, supports `next` param for post-login redirect |
+| /login | "Sign in or Create Account" — Google OAuth button + email/password, supports `next` param for post-login redirect |
 | /auth/callback | OAuth callback — exchanges code for Supabase session |
 | /unauthorized | Access denied page |
 
@@ -161,6 +162,11 @@ All tables have RLS enabled. Public tables (kitchens, categories, items, qr_code
 - [x] ~~WhatsApp notification~~ (DONE — wa.me link generated server-side)
 - [x] ~~QR code image generation~~ (DONE — qrcode.react)
 - [x] ~~Google login~~ (DONE)
+- [x] ~~Staff invite system~~ (DONE — magic link via Supabase inviteUserByEmail)
+- [x] ~~Public menu force-dynamic~~ (DONE — always fetches fresh data)
+- [x] ~~Inline cart qty controls~~ (DONE — [-] qty [+] on menu item cards)
+- [x] ~~Checkout form persistence~~ (DONE — localStorage draft + profile prefill)
+- [x] ~~Login UX improvement~~ (DONE — "Sign in or Create Account" title)
 - [ ] Payment integration (Razorpay — keys reserved as env placeholders)
 - [ ] SMS notifications (key reserved as env placeholder)
 - [ ] Coupon management UI

@@ -28,7 +28,7 @@ function formatPrice(cents: number): string {
 }
 
 export default function MenuClient({ kitchen, categories, items, tableLabel }: Props) {
-  const { cart, addItem, computeTotal, itemCount } = useCart();
+  const { cart, addItem, updateQty, removeItem, computeTotal, itemCount } = useCart();
 
   // Item selection modal state
   const [selectedItem, setSelectedItem] = useState<SerializedItem | null>(null);
@@ -95,11 +95,21 @@ export default function MenuClient({ kitchen, categories, items, tableLabel }: P
     });
   }
 
-  // Get cart qty for a specific item (without variant/addon distinction for display)
+  // Get cart entries for a specific item
+  function getItemCartEntries(itemId: string) {
+    return cart.items.filter((i) => i.item_id === itemId);
+  }
+
+  // Get total cart qty for an item (across all variants/addons)
   function getItemCartQty(itemId: string): number {
-    return cart.items
-      .filter((i) => i.item_id === itemId)
-      .reduce((sum, i) => sum + i.quantity, 0);
+    return getItemCartEntries(itemId).reduce((sum, i) => sum + i.quantity, 0);
+  }
+
+  // For simple items (no variants/addons), get the single cart key
+  function getSimpleCartKey(item: SerializedItem): string | null {
+    if (item.item_variants.length > 0 || item.item_addons.length > 0) return null;
+    const entries = getItemCartEntries(item.id);
+    return entries.length === 1 ? entries[0].cart_key : null;
   }
 
   const totalCount = itemCount();
@@ -158,7 +168,19 @@ export default function MenuClient({ kitchen, categories, items, tableLabel }: P
                         key={item.id}
                         item={item}
                         cartQty={getItemCartQty(item.id)}
+                        simpleCartKey={getSimpleCartKey(item)}
                         onAdd={() => handleAddClick(item)}
+                        onIncrement={(cartKey) => {
+                          const entry = cart.items.find((i) => i.cart_key === cartKey);
+                          if (entry) updateQty(cartKey, entry.quantity + 1);
+                        }}
+                        onDecrement={(cartKey) => {
+                          const entry = cart.items.find((i) => i.cart_key === cartKey);
+                          if (entry) {
+                            if (entry.quantity <= 1) removeItem(cartKey);
+                            else updateQty(cartKey, entry.quantity - 1);
+                          }
+                        }}
                       />
                     ))}
                   </div>
@@ -178,7 +200,19 @@ export default function MenuClient({ kitchen, categories, items, tableLabel }: P
                       key={item.id}
                       item={item}
                       cartQty={getItemCartQty(item.id)}
+                      simpleCartKey={getSimpleCartKey(item)}
                       onAdd={() => handleAddClick(item)}
+                      onIncrement={(cartKey) => {
+                        const entry = cart.items.find((i) => i.cart_key === cartKey);
+                        if (entry) updateQty(cartKey, entry.quantity + 1);
+                      }}
+                      onDecrement={(cartKey) => {
+                        const entry = cart.items.find((i) => i.cart_key === cartKey);
+                        if (entry) {
+                          if (entry.quantity <= 1) removeItem(cartKey);
+                          else updateQty(cartKey, entry.quantity - 1);
+                        }
+                      }}
                     />
                   ))}
                 </div>
@@ -310,13 +344,24 @@ export default function MenuClient({ kitchen, categories, items, tableLabel }: P
 function MenuItemCard({
   item,
   cartQty,
+  simpleCartKey,
   onAdd,
+  onIncrement,
+  onDecrement,
 }: {
   item: SerializedItem;
   cartQty: number;
+  /** Non-null when item has no variants/addons and is in the cart with exactly one entry */
+  simpleCartKey: string | null;
   onAdd: () => void;
+  onIncrement: (cartKey: string) => void;
+  onDecrement: (cartKey: string) => void;
 }) {
   const image = item.item_images?.sort((a, b) => a.position - b.position)[0];
+
+  // Simple item already in cart → show inline [-] qty [+]
+  const isSimple = item.item_variants.length === 0 && item.item_addons.length === 0;
+  const showInlineControls = isSimple && cartQty > 0 && simpleCartKey;
 
   return (
     <div className="flex gap-3 p-3 rounded-lg border border-gray-100 hover:border-gray-200 transition-colors">
@@ -339,17 +384,40 @@ function MenuItemCard({
         )}
         <div className="flex items-center justify-between mt-2">
           <p className="font-bold text-gray-900">{formatPrice(item.base_price_cents)}</p>
-          <button
-            onClick={onAdd}
-            className="px-4 py-1.5 bg-white border-2 border-black text-black rounded-lg text-sm font-semibold hover:bg-black hover:text-white transition-colors relative"
-          >
-            ADD
-            {cartQty > 0 && (
-              <span className="absolute -top-2 -right-2 w-5 h-5 bg-black text-white text-xs rounded-full flex items-center justify-center">
+
+          {showInlineControls ? (
+            /* Inline quantity controls for simple items already in cart */
+            <div className="flex items-center gap-0 border-2 border-black rounded-lg overflow-hidden">
+              <button
+                onClick={() => onDecrement(simpleCartKey)}
+                className="w-8 h-8 flex items-center justify-center text-sm font-bold bg-white text-black hover:bg-gray-100 transition-colors"
+              >
+                −
+              </button>
+              <span className="w-8 h-8 flex items-center justify-center text-sm font-bold bg-black text-white">
                 {cartQty}
               </span>
-            )}
-          </button>
+              <button
+                onClick={() => onIncrement(simpleCartKey)}
+                className="w-8 h-8 flex items-center justify-center text-sm font-bold bg-white text-black hover:bg-gray-100 transition-colors"
+              >
+                +
+              </button>
+            </div>
+          ) : (
+            /* ADD button — for items not in cart, or items with variants/addons */
+            <button
+              onClick={onAdd}
+              className="px-4 py-1.5 bg-white border-2 border-black text-black rounded-lg text-sm font-semibold hover:bg-black hover:text-white transition-colors relative"
+            >
+              ADD
+              {cartQty > 0 && (
+                <span className="absolute -top-2 -right-2 w-5 h-5 bg-black text-white text-xs rounded-full flex items-center justify-center">
+                  {cartQty}
+                </span>
+              )}
+            </button>
+          )}
         </div>
         {item.prep_time_min ? (
           <p className="text-xs text-gray-400 mt-0.5">{item.prep_time_min} min</p>

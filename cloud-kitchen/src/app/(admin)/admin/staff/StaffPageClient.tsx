@@ -32,6 +32,14 @@ export default function StaffPageClient({ kitchens }: { kitchens: Kitchen[] }) {
   const [addError, setAddError] = useState<string | null>(null);
   const [addLoading, setAddLoading] = useState(false);
 
+  // Invite staff form
+  const [showInvite, setShowInvite] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<string>("chef");
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
+  const [inviteLoading, setInviteLoading] = useState(false);
+
   const fetchStaff = useCallback(async (kitchenId: string) => {
     setLoading(true);
     try {
@@ -115,6 +123,39 @@ export default function StaffPageClient({ kitchens }: { kitchens: Kitchen[] }) {
     }
   }
 
+  async function handleInvite(e: React.FormEvent) {
+    e.preventDefault();
+    setInviteError(null);
+    setInviteSuccess(null);
+    setInviteLoading(true);
+
+    try {
+      const res = await fetch("/api/admin/staff/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kitchen_id: selectedKitchen,
+          email: inviteEmail,
+          role: inviteRole,
+        }),
+      });
+
+      const json = await res.json();
+
+      if (!res.ok) {
+        setInviteError(json.error || "Failed to send invite");
+      } else {
+        setInviteSuccess(json.message);
+        setInviteEmail("");
+        fetchStaff(selectedKitchen);
+      }
+    } catch {
+      setInviteError("Network error");
+    }
+
+    setInviteLoading(false);
+  }
+
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
@@ -175,7 +216,46 @@ export default function StaffPageClient({ kitchens }: { kitchens: Kitchen[] }) {
               </div>
             </form>
           ) : (
-            <Button className="mb-4" onClick={() => setShowAdd(true)}>+ Add Staff</Button>
+            <div className="flex gap-2 mb-4">
+              <Button onClick={() => { setShowAdd(true); setShowInvite(false); }}>+ Add Existing User</Button>
+              <Button variant="secondary" onClick={() => { setShowInvite(true); setShowAdd(false); }}>Send Invite</Button>
+            </div>
+          )}
+
+          {/* Invite form */}
+          {showInvite && (
+            <form onSubmit={handleInvite} className="bg-white border border-blue-200 rounded-lg p-4 mb-4 max-w-md space-y-3">
+              <h3 className="font-semibold">Invite New Staff Member</h3>
+              <p className="text-xs text-gray-500">
+                Send a magic link email. The user will be auto-assigned to this kitchen upon accepting.
+              </p>
+              <Input
+                label="Email Address"
+                type="email"
+                required
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                placeholder="newstaff@example.com"
+              />
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                <select
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
+                >
+                  {ROLES.map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                </select>
+              </div>
+              {inviteError && <p className="text-red-600 text-sm">{inviteError}</p>}
+              {inviteSuccess && <p className="text-green-600 text-sm">{inviteSuccess}</p>}
+              <div className="flex gap-2">
+                <Button type="submit" loading={inviteLoading}>Send Invite</Button>
+                <Button type="button" variant="secondary" onClick={() => { setShowInvite(false); setInviteError(null); setInviteSuccess(null); }}>Cancel</Button>
+              </div>
+            </form>
           )}
 
           {/* Staff list */}

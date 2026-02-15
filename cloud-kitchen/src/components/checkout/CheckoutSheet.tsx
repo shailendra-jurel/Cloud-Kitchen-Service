@@ -1,12 +1,46 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/context/cart-context";
 import { createClient } from "@/lib/supabaseClient";
 
 function formatPrice(cents: number): string {
   return `₹${(cents / 100).toFixed(0)}`;
+}
+
+const CHECKOUT_DRAFT_KEY = "ck_checkout_draft";
+
+type CheckoutDraft = {
+  name: string;
+  phone: string;
+  address: string;
+  note: string;
+};
+
+function loadDraft(): CheckoutDraft {
+  if (typeof window === "undefined") return { name: "", phone: "", address: "", note: "" };
+  try {
+    const raw = localStorage.getItem(CHECKOUT_DRAFT_KEY);
+    if (!raw) return { name: "", phone: "", address: "", note: "" };
+    return JSON.parse(raw) as CheckoutDraft;
+  } catch {
+    return { name: "", phone: "", address: "", note: "" };
+  }
+}
+
+function saveDraft(draft: CheckoutDraft) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    /* storage full or unavailable */
+  }
+}
+
+function clearDraft() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(CHECKOUT_DRAFT_KEY);
 }
 
 export default function CheckoutSheet({ kitchenSlug }: { kitchenSlug: string }) {
@@ -20,6 +54,52 @@ export default function CheckoutSheet({ kitchenSlug }: { kitchenSlug: string }) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+
+  // ── Restore draft + prefill from user profile on mount ──
+  useEffect(() => {
+    const draft = loadDraft();
+    const supabase = createClient();
+
+    // First try to prefill from user profile, then fall back to localStorage draft
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (user) {
+        const { data: profile } = await supabase
+          .from("user_profiles")
+          .select("display_name, phone")
+          .eq("id", user.id)
+          .single();
+
+        if (profile) {
+          // Profile data takes priority, but only if fields are non-empty
+          setName(profile.display_name || draft.name || "");
+          setPhone(profile.phone || draft.phone || "");
+        } else {
+          setName(draft.name);
+          setPhone(draft.phone);
+        }
+      } else {
+        // Not logged in — restore from draft
+        setName(draft.name);
+        setPhone(draft.phone);
+      }
+
+      // Address and note always come from draft (not in profile)
+      setAddress(draft.address);
+      setNote(draft.note);
+      setProfileLoaded(true);
+    });
+  }, []);
+
+  // ── Persist draft on every field change (debounced after profile loads) ──
+  const persistDraft = useCallback(() => {
+    if (!profileLoaded) return;
+    saveDraft({ name, phone, address, note });
+  }, [name, phone, address, note, profileLoaded]);
+
+  useEffect(() => {
+    persistDraft();
+  }, [persistDraft]);
 
   async function handlePlaceOrder() {
     if (!name.trim() || !phone.trim()) {
@@ -84,8 +164,9 @@ export default function CheckoutSheet({ kitchenSlug }: { kitchenSlug: string }) 
         window.open(json.whatsapp_url, "_blank");
       }
 
-      // Clear cart and show confirmation
+      // Clear cart + checkout draft and show confirmation
       clearCart();
+      clearDraft();
       router.push(`/k/${kitchenSlug}/order-success?order=${json.order_number}&total=${json.total_cents}`);
     } catch {
       setError("Network error. Please try again.");

@@ -139,6 +139,14 @@ export const orderActionSchema = z.object({
   action: z.enum(["accept", "reject"]),
 });
 
+// ── Staff Invite ────────────────────────────────────────────────────
+
+export const staffInviteSchema = z.object({
+  kitchen_id: z.string().uuid("Invalid kitchen ID"),
+  email: z.string().email("Valid email is required"),
+  role: z.enum(["owner", "manager", "chef", "cashier", "viewer"]),
+});
+
 // ── Generic ID param ─────────────────────────────────────────────────
 
 export const uuidParamSchema = z.object({

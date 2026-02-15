@@ -44,3 +44,10 @@ next-env.d.ts
 .idea/
 *.swp
 *.swo
+.env.*
+
+# env files
+.env
+
+
+

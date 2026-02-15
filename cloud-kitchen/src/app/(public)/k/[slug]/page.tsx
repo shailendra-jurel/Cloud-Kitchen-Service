@@ -3,6 +3,9 @@ import { createClient } from "@supabase/supabase-js";
 import type { Kitchen, Category, Item, ItemImage, ItemVariant, Addon } from "@/lib/db";
 import MenuClient from "./MenuClient";
 
+/** Always fetch fresh data — admin menu changes must reflect immediately */
+export const dynamic = "force-dynamic";
+
 type ItemWithRelations = Item & {
   item_images: ItemImage[];
   item_variants: ItemVariant[];
